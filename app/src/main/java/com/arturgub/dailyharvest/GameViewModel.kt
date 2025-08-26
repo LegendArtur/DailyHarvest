@@ -8,29 +8,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-// Potentially remove java.util.Date if not used elsewhere after LocalDate adoption
 
 class GameViewModel : ViewModel() {
 
     private val _gameState = MutableStateFlow(GameState())
     val gameState: StateFlow<GameState> = _gameState.asStateFlow()
 
-    // Use LocalDate for modern date handling
     private var lastLoginDate: LocalDate? = null
 
     init {
         viewModelScope.launch {
-            loadGameState() // Load lastLoginDate and other relevant states
-            checkDailyLogin()
+            loadGameState()
+            checkNewDayLogin() // Renamed for clarity
         }
     }
 
-    // --- Public Actions ---
-
-    fun plant(plotId: Int, cropToPlant: Crop) { // Renamed 'crop' to 'cropToPlant' for clarity
+    fun plant(plotId: Int, cropToPlant: Crop) {
         _gameState.update { currentState ->
             if ((currentState.player.seeds[cropToPlant.name] ?: 0) <= 0) {
-                return@update currentState // Not enough seeds
+                return@update currentState
             }
 
             val updatedField = currentState.field.map { plot ->
@@ -45,7 +41,6 @@ class GameViewModel : ViewModel() {
                 }
             }
 
-            // Check if a plot was actually updated to avoid unnecessary player state changes
             if (updatedField.any { it.id == plotId && it.crop?.name == cropToPlant.name }) {
                 val newSeeds = currentState.player.seeds.toMutableMap().apply {
                     this[cropToPlant.name] = (this[cropToPlant.name] ?: 0) - 1
@@ -55,7 +50,7 @@ class GameViewModel : ViewModel() {
                     player = currentState.player.copy(seeds = newSeeds)
                 )
             } else {
-                currentState // No plot was plantable or found
+                currentState
             }
         }
     }
@@ -64,7 +59,6 @@ class GameViewModel : ViewModel() {
         _gameState.update { currentState ->
             val updatedField = currentState.field.map { plot ->
                 if (plot.id == plotId && plot.crop != null && !plot.isWatered) {
-                    // Advance growth stage slightly upon watering for demonstration
                     val newGrowthStage = if (plot.growthStage < plot.crop!!.growthTime) {
                         plot.growthStage + 1
                     } else {
@@ -72,7 +66,7 @@ class GameViewModel : ViewModel() {
                     }
                     plot.copy(
                         isWatered = true,
-                        growthStage = newGrowthStage // Or keep growth logic separate
+                        growthStage = newGrowthStage
                     )
                 } else {
                     plot
@@ -87,8 +81,7 @@ class GameViewModel : ViewModel() {
             var coinsEarnedThisHarvest = 0
             val updatedField = currentState.field.map { plot ->
                 if (plot.id == plotId && plot.crop != null && plot.growthStage >= plot.crop!!.growthTime) {
-                    coinsEarnedThisHarvest += plot.crop!!.yield // Ensure Crop has a 'yield' property
-                    // Reset the plot
+                    coinsEarnedThisHarvest += plot.crop!!.yield
                     plot.copy(
                         crop = null,
                         growthStage = 0,
@@ -105,48 +98,41 @@ class GameViewModel : ViewModel() {
                 )
                 currentState.copy(field = updatedField, player = newPlayer)
             } else {
-                currentState // No plot was ready for harvest or found
+                currentState
             }
         }
     }
 
-    // --- Private Logic ---
-
-    private fun checkDailyLogin() {
+    private fun checkNewDayLogin() {
         val today = LocalDate.now()
         if (lastLoginDate == null || lastLoginDate!!.isBefore(today)) {
             _gameState.update { currentState ->
-                val newStreak = if (lastLoginDate != null && lastLoginDate!!.plusDays(1) == today) {
-                    currentState.player.dailyStreak + 1
+                val newPlayedDays = if (lastLoginDate == null) {
+                    currentState.player.playedDays
                 } else {
-                    1 // Reset streak
+                    currentState.player.playedDays + 1
                 }
-                val bonusCoins = newStreak * 5 // Example bonus
+
+                val bonusCoins = 10 
                 currentState.copy(
                     player = currentState.player.copy(
-                        dailyStreak = newStreak,
+                        playedDays = newPlayedDays,
                         coins = currentState.player.coins + bonusCoins
                     )
                 )
             }
             lastLoginDate = today
-            saveGameState() // Save after updating streak and lastLoginDate
+            saveGameState()
         }
     }
 
     private fun saveGameState() {
-        // Placeholder: Save 'lastLoginDate' and potentially the whole 'gameState'
-        // to SharedPreferences or a database.
-        // For 'lastLoginDate', you might store it as a String: lastLoginDate?.toString()
         println("Game state (including lastLoginDate: $lastLoginDate) saved.")
     }
 
     private fun loadGameState() {
-        // Placeholder: Load 'lastLoginDate' and 'gameState'
-        // If loading 'lastLoginDate' as String: lastLoginDate = LocalDate.parse(savedDateString)
-        // For now, initializing with a default or empty state
-        lastLoginDate = null // Or load from persistence
-        _gameState.value = GameState() // Or load from persistence
+        lastLoginDate = null
+        _gameState.value = GameState() 
         println("Game state loaded.")
     }
 }
