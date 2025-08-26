@@ -1,3 +1,5 @@
+import com.android.sdklib.AndroidVersion.VersionCodes.BAKLAVA
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -11,7 +13,7 @@ android {
     defaultConfig {
         applicationId = "com.arturgub.dailyharvest"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = BAKLAVA
         versionCode = 1
         versionName = "1.0"
 
